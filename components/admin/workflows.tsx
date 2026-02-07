@@ -49,9 +49,15 @@ export function WorkflowsManager({ token }: { token: string }) {
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [initialLoading, setInitialLoading] = useState(true);
 
   useEffect(() => {
-    fetchWorkflows();
+    const loadWorkflows = async () => {
+      setInitialLoading(true);
+      await fetchWorkflows();
+      setInitialLoading(false);
+    };
+    loadWorkflows();
   }, []);
 
   const fetchWorkflows = async () => {
@@ -59,10 +65,30 @@ export function WorkflowsManager({ token }: { token: string }) {
       const res = await fetch('/api/admin/workflows', {
         headers: { 'Authorization': `Bearer ${token}` },
       });
+      
+      if (!res.ok) {
+        console.error('API 请求失败:', res.status, res.statusText);
+        setError('获取工作流失败: ' + res.statusText);
+        setWorkflows([]);
+        return;
+      }
+      
       const data = await res.json();
-      setWorkflows(data.workflows || []);
+      console.log('API 返回数据:', data);
+      
+      // 确保 workflows 是数组
+      if (Array.isArray(data.workflows)) {
+        setWorkflows(data.workflows);
+      } else if (data.workflows === null || data.workflows === undefined) {
+        setWorkflows([]);
+      } else {
+        console.error('workflows 不是数组:', data.workflows);
+        setWorkflows([]);
+      }
     } catch (error) {
       console.error('获取工作流失败:', error);
+      setError('获取工作流失败: ' + (error instanceof Error ? error.message : '未知错误'));
+      setWorkflows([]);
     }
   };
 
@@ -357,58 +383,73 @@ const res = await apiClient.workflows.runs.stream({
         </div>
       )}
 
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>名称</TableHead>
-            <TableHead>Coze ID</TableHead>
-            <TableHead>参数</TableHead>
-            <TableHead>状态</TableHead>
-            <TableHead>操作</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {workflows.map((workflow) => (
-            <TableRow key={workflow.id}>
-              <TableCell>
-                <div>
-                  <div className="font-medium">{workflow.name}</div>
-                  <div className="text-sm text-slate-500">{workflow.description}</div>
-                </div>
-              </TableCell>
-              <TableCell className="font-mono text-sm">
-                {workflow.workflowId}
-              </TableCell>
-              <TableCell>
-                {workflow.parameters?.map(p => p.label || p.name).join(', ') || '-'}
-              </TableCell>
-              <TableCell>
-                <span className={workflow.isActive ? 'text-green-600' : 'text-slate-400'}>
-                  {workflow.isActive ? '启用' : '禁用'}
-                </span>
-              </TableCell>
-              <TableCell>
-                <div className="flex gap-2">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => handleEdit(workflow)}
-                  >
-                    <Edit className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => handleDelete(workflow.id)}
-                  >
-                    <Trash2 className="h-4 w-4 text-red-500" />
-                  </Button>
-                </div>
-              </TableCell>
+      {initialLoading ? (
+        <div className="flex items-center justify-center py-8">
+          <Loader2 className="h-8 w-8 animate-spin text-blue-500" />
+          <span className="ml-2 text-slate-600">加载中...</span>
+        </div>
+      ) : (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>名称</TableHead>
+              <TableHead>Coze ID</TableHead>
+              <TableHead>参数</TableHead>
+              <TableHead>状态</TableHead>
+              <TableHead>操作</TableHead>
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+          </TableHeader>
+          <TableBody>
+            {workflows.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={5} className="text-center text-slate-500 py-8">
+                  暂无工作流，点击上方"添加工作流"按钮创建
+                </TableCell>
+              </TableRow>
+            ) : (
+              workflows.map((workflow) => (
+                <TableRow key={workflow.id}>
+                  <TableCell>
+                    <div>
+                      <div className="font-medium">{workflow.name}</div>
+                      <div className="text-sm text-slate-500">{workflow.description}</div>
+                    </div>
+                  </TableCell>
+                  <TableCell className="font-mono text-sm">
+                    {workflow.workflowId}
+                  </TableCell>
+                  <TableCell>
+                    {workflow.parameters?.map(p => p.label || p.name).join(', ') || '-'}
+                  </TableCell>
+                  <TableCell>
+                    <span className={workflow.isActive ? 'text-green-600' : 'text-slate-400'}>
+                      {workflow.isActive ? '启用' : '禁用'}
+                    </span>
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex gap-2">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleEdit(workflow)}
+                      >
+                        <Edit className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleDelete(workflow.id)}
+                      >
+                        <Trash2 className="h-4 w-4 text-red-500" />
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      )}
     </div>
   );
 }
