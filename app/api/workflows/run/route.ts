@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getWorkflow, getTrialStatus } from '@/lib/kv';
+import { getWorkflow, getTrialStatus } from '@/lib/supabase';
 import { verifyToken } from '@/lib/auth';
 import { runWorkflow } from '@/lib/coze';
 

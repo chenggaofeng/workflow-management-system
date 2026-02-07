@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
-import { kv } from '@vercel/kv';
 import { verifyPassword, generateToken } from '@/lib/auth';
-import { getUser } from '@/lib/kv';
-import { checkIPRateLimit, checkAccountRateLimit, recordIPAttempt, recordAccountAttempt, clearAccountAttempts } from '@/lib/rate-limit';
+import { getUser } from '@/lib/supabase';
+import { checkIPRateLimit, checkAccountRateLimit, recordIPAttempt, recordAccountAttempt, clearAccountAttempts } from '@/lib/rate-limit-supabase';
+import { supabase } from '@/lib/supabase';
 
 interface UserData {
   email: string;
@@ -22,8 +22,13 @@ export async function POST(request: Request) {
     }
     
     // 验证图形验证码
-    const storedCaptcha = await kv.get(`captcha:${captchaId}`);
-    if (!storedCaptcha || storedCaptcha !== captchaCode.toLowerCase()) {
+    const { data: captchaData, error: captchaError } = await supabase
+      .from('captcha_codes')
+      .select('*')
+      .eq('id', captchaId)
+      .single();
+    
+    if (captchaError || !captchaData || captchaData.code !== captchaCode.toLowerCase()) {
       return NextResponse.json(
         { error: '图形验证码错误或已过期' },
         { status: 400 }

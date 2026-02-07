@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { generateInviteCode } from '@/lib/auth';
-import { getAllInviteCodes, setInviteCode } from '@/lib/kv';
+import { getAllInviteCodes, setInviteCode } from '@/lib/supabase';
 import { verifyToken } from '@/lib/auth';
 
 // 验证管理员权限

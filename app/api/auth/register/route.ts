@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { kv } from '@vercel/kv';
 import { hashPassword, generateToken } from '@/lib/auth';
-import { getUser, setUser, getInviteCode, setInviteCode, setTrialStatus, getTrialStatus } from '@/lib/kv';
+import { getUser, setUser, getInviteCode, setInviteCode, setTrialStatus, getTrialStatus } from '@/lib/supabase';
+import { supabase } from '@/lib/supabase';
 
 interface InviteCodeData {
   code: string;
@@ -28,8 +28,13 @@ export async function POST(request: Request) {
     }
     
     // 验证邮箱验证码
-    const storedCode = await kv.get(`verify:${email}`);
-    if (!storedCode || storedCode !== verifyCode.toUpperCase()) {
+    const { data: verifyData, error: verifyError } = await supabase
+      .from('verification_codes')
+      .select('*')
+      .eq('email', email)
+      .single();
+    
+    if (verifyError || !verifyData || verifyData.code !== verifyCode.toUpperCase()) {
       return NextResponse.json(
         { error: '邮箱验证码错误或已过期' },
         { status: 400 }
